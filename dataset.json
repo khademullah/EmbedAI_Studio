@@ -1,0 +1,9 @@
+{
+    "for": "A 'for' loop is used to repeat actions a fixed number of times.",
+    "while": "A 'while' loop runs until a condition becomes false.",
+    "print": "print() displays output to the screen.",
+    "int": "int is used to store integer numbers.",
+    "float": "float stores decimal numbers.",
+    "+": "Operator '+' is used for addition.",
+    "-": "Operator '-' is used for subtraction."
+}
