@@ -8,18 +8,21 @@
 
 class MainWindow : public QMainWindow
 {
-    Q_OBJECT
-
+	Q_OBJECT
 public:
-    MainWindow(QWidget *parent = nullptr);
+	MainWindow(QWidget *parent = nullptr);
 
 private slots:
-    void runAnalysis();
+	void runAnalysis();
 
 private:
-    QPlainTextEdit *editor;
-    QTextEdit *output;
-    QPushButton *analyzeBtn;
+	QPlainTextEdit *editor;
+	QPushButton *analyzeBtn;
+	
+	// Bounded Tab Data Tracking Fields
+	QTextEdit *outputExplanation;
+	QTextEdit *outputSyntax;
+	QTextEdit *outputSuggestions;
 };
 
-#endif
+#endif // MAINWINDOW_H
