@@ -5,6 +5,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTextEdit>
+#include <QComboBox>  // NEW: Added combo box header dependency
 
 class MainWindow : public QMainWindow
 {
@@ -18,8 +19,8 @@ private slots:
 private:
 	QPlainTextEdit *editor;
 	QPushButton *analyzeBtn;
+	QComboBox *styleSelector;  // NEW: Tracking object for style selection dropdown
 	
-	// Bounded Tab Data Tracking Fields
 	QTextEdit *outputExplanation;
 	QTextEdit *outputSyntax;
 	QTextEdit *outputSuggestions;
