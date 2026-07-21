@@ -50,36 +50,56 @@ class ClangAstTutor:
         )
         return translation_unit
 
-    def analyze_nodes(self, node, features, functions):
-        """ Recursively processes the AST graph tree tokens safely """
+    def get_loop_nesting_depth(self, node, current_depth=0):
+        """ Recursively calculates the maximum loop nesting depth inside an AST branch """
+        max_child_depth = current_depth
+        is_loop = node.kind in [clang.cindex.CursorKind.FOR_STMT, clang.cindex.CursorKind.WHILE_STMT]
         
-        # CRITICAL PROTECTION BOUNDARY: Force libclang to ignore macro pollution from system headers
-        # It checks if the parsed node belongs to our local virtual buffer file context
+        next_depth = current_depth + 1 if is_loop else current_depth
+        
+        for child in node.get_children():
+            child_depth = self.get_loop_nesting_depth(child, next_depth)
+            if child_depth > max_child_depth:
+                max_child_depth = child_depth
+                
+        return max_child_depth
+
+    def analyze_nodes(self, node, features, functions, complexity_map):
+        """ Recursively processes the AST graph tree tokens safely """
         is_local = node.location.file and node.location.file.name == 'virtual_main.cpp'
         
         if is_local:
-            # 1. Capture strict loop control structural blocks
             if node.kind == clang.cindex.CursorKind.FOR_STMT:
                 features.append(self.dataset["for"])
             elif node.kind == clang.cindex.CursorKind.WHILE_STMT:
                 features.append(self.dataset["while"])
             elif node.kind == clang.cindex.CursorKind.IF_STMT:
                 features.append(self.dataset["if"])
-                
-            # 2. Capture Functional Call Expressions
             elif node.kind == clang.cindex.CursorKind.CALL_EXPR:
                 if node.spelling in self.dataset:
                     features.append(self.dataset[node.spelling])
                 elif node.referenced and node.referenced.spelling in self.dataset:
                     features.append(self.dataset[node.referenced.spelling])
             
-            # 3. Capture Precise Function Declarations
-            elif node.kind == clang.cindex.CursorKind.FUNCTION_DECL:
-                functions.append(f"👉 Function detected: {node.spelling}() [Type: {node.type.spelling}]")
+            # PROGRESSIVE UPGRADE: If a function definition is met, isolate its Big-O complexity signature
+            elif node.kind == clang.cindex.CursorKind.FUNCTION_DECL and node.is_definition():
+                func_name = node.spelling
+                functions.append(f"👉 Function detected: {func_name}() [Type: {node.type.spelling}]")
+                
+                # Deduce maximum looping layout depth inside this function body wrapper
+                loop_depth = self.get_loop_nesting_depth(node)
+                
+                if loop_depth == 0:
+                    complexity_map[func_name] = "O(1) - Constant Time"
+                elif loop_depth == 1:
+                    complexity_map[func_name] = "O(N) - Linear Time"
+                elif loop_depth == 2:
+                    complexity_map[func_name] = "O(N^2) - Quadratic Time"
+                else:
+                    complexity_map[func_name] = f"O(N^{loop_depth}) - High-Order Polynomial Time"
 
-        # Keep iterating down through children (some children might fall back into local context)
         for child in node.get_children():
-            self.analyze_nodes(child, features, functions)
+            self.analyze_nodes(child, features, functions, complexity_map)
 
     def process(self, code):
         try:
@@ -89,27 +109,29 @@ class ClangAstTutor:
 
         features = []
         functions = []
+        complexity_map = {}
         syntax_errors = []
         suggestions = []
 
-        # Traverse the compilation unit graph nodes
-        self.analyze_nodes(tu.cursor, features, functions)
+        self.analyze_nodes(tu.cursor, features, functions, complexity_map)
 
-        # Extract true compiler diagnostic issues natively via the Clang Frontend
         for diagnostic in tu.diagnostics:
             if diagnostic.location.file and diagnostic.location.file.name == 'virtual_main.cpp':
                 err_msg = f"❌ Line {diagnostic.location.line}, Col {diagnostic.location.column}: {diagnostic.spelling}"
                 syntax_errors.append(err_msg)
 
-        # Build clean, high-valuation product suggestions
+        # Build clean complexity profiling outputs inside suggestions tab
+        if complexity_map:
+            suggestions.append("<b>📈 Algorithmic Big-O Complexity Profiling:</b>")
+            for func, complex_str in complexity_map.items():
+                suggestions.append(f" 🔹 Function <code>{func}()</code> runs in: <b>{complex_str}</b>")
+            suggestions.append("")
+
         if "main" not in [n.spelling for n in tu.cursor.get_children() if n.kind == clang.cindex.CursorKind.FUNCTION_DECL]:
             suggestions.append("💡 Consider adding a compliant 'int main()' execution loop entry block.")
         
         if "printf" in code and "#include <stdio.h>" not in code:
-            suggestions.append("💡 Missing compliance inclusion header: You need #include <stdio.h> for printf.")
-
-        if not suggestions and not syntax_errors:
-            suggestions.append("✅ Code structure satisfies base layout requirements.")
+            suggestions.append("💡 Missing compliance inclusion header: You need <code>#include &lt;stdio.h&gt;</code> for printf.")
 
         output = []
         output.append("=== FEATURES ===")
