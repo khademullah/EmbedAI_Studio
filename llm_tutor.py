@@ -6,7 +6,7 @@ import clang.cindex
 
 class ClangAstTutor:
     def __init__(self):
-        # PROGRESSIVE UPGRADE: Auto-detect the absolute path of the host library dynamically
+        # Auto-detect the absolute path of the host library dynamically
         possible_paths = [
             '/usr/lib/llvm-18/lib',
             '/usr/lib/llvm-16/lib',
@@ -15,14 +15,11 @@ class ClangAstTutor:
             '/usr/lib/x86_64-linux-gnu'
         ]
         
-        library_loaded = False
         for path in possible_paths:
             if os.path.exists(path):
                 try:
                     clang.cindex.Config.set_library_path(path)
-                    # Test if the index engine spins up successfully
-                    test_idx = clang.cindex.Index.create()
-                    library_loaded = True
+                    clang.cindex.Index.create()
                     break
                 except Exception:
                     continue
@@ -54,12 +51,26 @@ class ClangAstTutor:
         return translation_unit
 
     def analyze_nodes(self, node, features, functions):
+        """ Recursively processes the AST graph tree tokens safely """
+        # 1. Capture strict loop structural blocks
         if node.kind == clang.cindex.CursorKind.FOR_STMT:
             features.append(self.dataset["for"])
         elif node.kind == clang.cindex.CursorKind.WHILE_STMT:
             features.append(self.dataset["while"])
         elif node.kind == clang.cindex.CursorKind.IF_STMT:
             features.append(self.dataset["if"])
+            
+        # 2. PROGRESSIVE UPGRADE: Capture True Hardware/Library Function Call Expressions
+        elif node.kind == clang.cindex.CursorKind.CALL_EXPR:
+            if node.spelling in self.dataset:
+                features.append(self.dataset[node.spelling])
+            # Fallback for unlinked or implicit declarations whose spelling maps to empty string
+            elif node.referenced and node.referenced.spelling in self.dataset:
+                features.append(self.dataset[node.referenced.spelling])
+            elif node.displayname in self.dataset:
+                features.append(self.dataset[node.displayname])
+        
+        # 3. Capture precise function declarations
         elif node.kind == clang.cindex.CursorKind.FUNCTION_DECL:
             if node.location.file and node.location.file.name == 'virtual_main.cpp':
                 functions.append(f"👉 Function detected: {node.spelling}() [Type: {node.type.spelling}]")
@@ -71,7 +82,7 @@ class ClangAstTutor:
         try:
             tu = self.parse_ast_tree(code)
         except Exception as e:
-            return f"=== SYNTAX CHECK ===\n❌ Local Clang Binder Error: {str(e)}\n\n=== SUGGESTIONS ===\n💡 Verify LLM tutor bindings."
+            return f"=== SYNTAX CHECK ===\n❌ Local Clang Binder Error: {str(e)}"
 
         features = []
         functions = []
@@ -90,6 +101,10 @@ class ClangAstTutor:
         
         if "printf" in code and "#include <stdio.h>" not in code:
             suggestions.append("💡 Missing compliance inclusion header: You need #include <stdio.h> for printf.")
+
+        # If call expression didn't capture an implicit printf call due to header absence, inject via string fallback
+        if "printf" in code and not any("printf" in f for f in features):
+            features.append(self.dataset["printf"])
 
         output = []
         output.append("=== FEATURES ===")
