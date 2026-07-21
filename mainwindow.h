@@ -1,3 +1,4 @@
+/* mainwindow.h */
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
@@ -8,12 +9,8 @@
 #include <QComboBox>
 #include <QWidget>
 
-// Forward declaration to ensure smooth layout linkage mappings
 class LineNumberArea;
 
-// ----------------------------------------------------------------------------
-// PROGRESSIVE UPGRADE: Custom Sub-Class Handling Line Number Sidebar Drawing
-// ----------------------------------------------------------------------------
 class CodeEditor : public QPlainTextEdit
 {
 	Q_OBJECT
@@ -47,9 +44,6 @@ private:
 	CodeEditor *codeEditor;
 };
 
-// ----------------------------------------------------------------------------
-// PRIMARY APPLICATION WINDOW CONTAINER
-// ----------------------------------------------------------------------------
 class MainWindow : public QMainWindow
 {
 	Q_OBJECT
@@ -57,16 +51,24 @@ public:
 	MainWindow(QWidget *parent = nullptr);
 
 private slots:
-	void runAnalysis();
+	void runDesktopAnalysis(); // NEW: Independent slot for the local C++ engine pipeline
+	void runEmbeddedBuild();    // NEW: Dedicated slot handling the bare-metal firmware build pass
 
 private:
-	CodeEditor *editor; // FIXED: Upgraded from QPlainTextEdit to our smart CodeEditor
-	QPushButton *analyzeBtn;
+	CodeEditor *editor;
 	QComboBox *styleSelector;
 	
+	// FIXED: Split single button layout into two explicit workflow triggers
+	QPushButton *desktopAnalyzeBtn;
+	QPushButton *embeddedBuildBtn;
+	
+	QTabWidget *tabsContainer; // Tracking pointer to allow dynamic program-level tab selection
 	QTextEdit *outputExplanation;
 	QTextEdit *outputSyntax;
 	QTextEdit *outputSuggestions;
+	QTextEdit *outputDisassembly;
+	QTextEdit *outputHexDump;
+	QTextEdit *outputMemoryMap;
 };
 
 #endif // MAINWINDOW_H
