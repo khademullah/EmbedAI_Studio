@@ -28,7 +28,7 @@ class ClangAstTutor:
             "for": "👉 A 'for' loop is used to repeat actions a fixed number of times.",
             "while": "👉 A 'while' loop runs until a condition becomes false.",
             "if": "👉 An if statement checks a condition.",
-            "printf": "👉 printf() prints output in C standard I/O compliance layout.",
+            "printf": "👉 printf() prints output to the standard console layout.",
             "int": "👉 'int' allocates signed 32-bit integer room inside the stack frame."
         }
         
@@ -52,29 +52,32 @@ class ClangAstTutor:
 
     def analyze_nodes(self, node, features, functions):
         """ Recursively processes the AST graph tree tokens safely """
-        # 1. Capture strict loop structural blocks
-        if node.kind == clang.cindex.CursorKind.FOR_STMT:
-            features.append(self.dataset["for"])
-        elif node.kind == clang.cindex.CursorKind.WHILE_STMT:
-            features.append(self.dataset["while"])
-        elif node.kind == clang.cindex.CursorKind.IF_STMT:
-            features.append(self.dataset["if"])
-            
-        # 2. PROGRESSIVE UPGRADE: Capture True Hardware/Library Function Call Expressions
-        elif node.kind == clang.cindex.CursorKind.CALL_EXPR:
-            if node.spelling in self.dataset:
-                features.append(self.dataset[node.spelling])
-            # Fallback for unlinked or implicit declarations whose spelling maps to empty string
-            elif node.referenced and node.referenced.spelling in self.dataset:
-                features.append(self.dataset[node.referenced.spelling])
-            elif node.displayname in self.dataset:
-                features.append(self.dataset[node.displayname])
         
-        # 3. Capture precise function declarations
-        elif node.kind == clang.cindex.CursorKind.FUNCTION_DECL:
-            if node.location.file and node.location.file.name == 'virtual_main.cpp':
+        # CRITICAL PROTECTION BOUNDARY: Force libclang to ignore macro pollution from system headers
+        # It checks if the parsed node belongs to our local virtual buffer file context
+        is_local = node.location.file and node.location.file.name == 'virtual_main.cpp'
+        
+        if is_local:
+            # 1. Capture strict loop control structural blocks
+            if node.kind == clang.cindex.CursorKind.FOR_STMT:
+                features.append(self.dataset["for"])
+            elif node.kind == clang.cindex.CursorKind.WHILE_STMT:
+                features.append(self.dataset["while"])
+            elif node.kind == clang.cindex.CursorKind.IF_STMT:
+                features.append(self.dataset["if"])
+                
+            # 2. Capture Functional Call Expressions
+            elif node.kind == clang.cindex.CursorKind.CALL_EXPR:
+                if node.spelling in self.dataset:
+                    features.append(self.dataset[node.spelling])
+                elif node.referenced and node.referenced.spelling in self.dataset:
+                    features.append(self.dataset[node.referenced.spelling])
+            
+            # 3. Capture Precise Function Declarations
+            elif node.kind == clang.cindex.CursorKind.FUNCTION_DECL:
                 functions.append(f"👉 Function detected: {node.spelling}() [Type: {node.type.spelling}]")
 
+        # Keep iterating down through children (some children might fall back into local context)
         for child in node.get_children():
             self.analyze_nodes(child, features, functions)
 
@@ -89,35 +92,41 @@ class ClangAstTutor:
         syntax_errors = []
         suggestions = []
 
+        # Traverse the compilation unit graph nodes
         self.analyze_nodes(tu.cursor, features, functions)
 
+        # Extract true compiler diagnostic issues natively via the Clang Frontend
         for diagnostic in tu.diagnostics:
             if diagnostic.location.file and diagnostic.location.file.name == 'virtual_main.cpp':
                 err_msg = f"❌ Line {diagnostic.location.line}, Col {diagnostic.location.column}: {diagnostic.spelling}"
                 syntax_errors.append(err_msg)
 
+        # Build clean, high-valuation product suggestions
         if "main" not in [n.spelling for n in tu.cursor.get_children() if n.kind == clang.cindex.CursorKind.FUNCTION_DECL]:
             suggestions.append("💡 Consider adding a compliant 'int main()' execution loop entry block.")
         
         if "printf" in code and "#include <stdio.h>" not in code:
             suggestions.append("💡 Missing compliance inclusion header: You need #include <stdio.h> for printf.")
 
-        # If call expression didn't capture an implicit printf call due to header absence, inject via string fallback
-        if "printf" in code and not any("printf" in f for f in features):
-            features.append(self.dataset["printf"])
+        if not suggestions and not syntax_errors:
+            suggestions.append("✅ Code structure satisfies base layout requirements.")
 
         output = []
         output.append("=== FEATURES ===")
         output.extend(list(set(features)) if features else ["None"])
+        
         output.append("\n=== FUNCTIONS ===")
         output.extend(functions if functions else ["None"])
+        
         output.append("\n=== DATASET KNOWLEDGE ===")
         data_matches = [v for k, v in self.dataset.items() if k in code]
         output.extend(list(set(data_matches)) if data_matches else ["No dataset match"])
+        
         output.append("\n=== SYNTAX CHECK ===")
         output.extend(syntax_errors if syntax_errors else ["✅ Passed strict Clang compiler parsing validation gates."])
+        
         output.append("\n=== SUGGESTIONS ===")
-        output.extend(suggestions if suggestions else ["✅ Code structure satisfies base layout requirements."])
+        output.extend(suggestions)
         
         return "\n".join(output)
 
