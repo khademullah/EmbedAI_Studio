@@ -7,6 +7,7 @@
 #include <QPushButton>
 #include <QTextEdit>
 #include <QComboBox>
+#include <QTreeWidget>
 #include <QWidget>
 
 class LineNumberArea;
@@ -51,18 +52,23 @@ public:
 	MainWindow(QWidget *parent = nullptr);
 
 private slots:
-	void runDesktopAnalysis(); // NEW: Independent slot for the local C++ engine pipeline
-	void runEmbeddedBuild();    // NEW: Dedicated slot handling the bare-metal firmware build pass
+	void runDesktopAnalysis();
+	void runEmbeddedBuild();
+	void executeFlashTarget(); // NEW: Target hardware flash programmer executor slot
 
 private:
+	void populateMockSfrTree(); // Helper function to populate the SfrTree with register definitions
+
 	CodeEditor *editor;
 	QComboBox *styleSelector;
 	
-	// FIXED: Split single button layout into two explicit workflow triggers
 	QPushButton *desktopAnalyzeBtn;
 	QPushButton *embeddedBuildBtn;
+	QPushButton *flashHardwareBtn; // NEW: Flash programmer control widget pointer
 	
-	QTabWidget *tabsContainer; // Tracking pointer to allow dynamic program-level tab selection
+	QTabWidget *tabsContainer;
+	QTreeWidget *sfrTreeWidget;    // NEW: Special Function Register layout view panel
+	
 	QTextEdit *outputExplanation;
 	QTextEdit *outputSyntax;
 	QTextEdit *outputSuggestions;

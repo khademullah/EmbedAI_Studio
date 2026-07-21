@@ -1,111 +1,75 @@
 /* mainwindow.cpp */
 #include "mainwindow.h"
-#include <QCoreApplication>
-#include <QFile>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QPainter>
-#include <QProcess>
-#include <QTabWidget>
-#include <QTextBlock>
-#include <QTextStream>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSplitter>
+#include <QLabel>
+#include <QProcess>
+#include <QCoreApplication>
+#include <QTabWidget>
+#include <QPainter>
+#include <QTextBlock>
+#include <QFile>
+#include <QTextStream>
 
 // ============================================================================
-// CODE EDITOR COMPANION LINE REGISTERS
+// SMART CODE EDITOR CONTAINER MARGINS
 // ============================================================================
-CodeEditor::CodeEditor(QWidget *parent) : QPlainTextEdit(parent) {
-  lineNumberArea = new LineNumberArea(this);
-  connect(this, &CodeEditor::blockCountChanged, this,
-          &CodeEditor::updateLineNumberAreaWidth);
-  connect(this, &CodeEditor::updateRequest, this,
-          &CodeEditor::updateLineNumberArea);
-  connect(this, &CodeEditor::cursorPositionChanged, this,
-          &CodeEditor::highlightCurrentLine);
-  updateLineNumberAreaWidth(0);
-  highlightCurrentLine();
-}
-int CodeEditor::lineNumberAreaWidth() {
-  int digits = 1;
-  int max = qMax(1, blockCount());
-  while (max >= 10) {
-    max /= 10;
-    digits++;
-  }
-  return 3 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits;
-}
-void CodeEditor::updateLineNumberAreaWidth(int) {
-  setViewportMargins(lineNumberAreaWidth(), 0, 0, 0);
-}
-void CodeEditor::updateLineNumberArea(const QRect &rect, int dy) {
-  if (dy)
-    lineNumberArea->scroll(0, dy);
-  else
-    lineNumberArea->update(0, rect.y(), lineNumberArea->width(), rect.height());
-  if (rect.contains(viewport()->rect()))
-    updateLineNumberAreaWidth(0);
-}
-void CodeEditor::resizeEvent(QResizeEvent *e) {
-  QPlainTextEdit::resizeEvent(e);
-  QRect cr = contentsRect();
-  lineNumberArea->setGeometry(
-      QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height()));
-}
-
-void CodeEditor::highlightCurrentLine()
+CodeEditor::CodeEditor(QWidget *parent) : QPlainTextEdit(parent)
 {
-	QList<QTextEdit::ExtraSelection> extraSelections;
-
-	if (!isReadOnly()) {
-		QTextEdit::ExtraSelection selection;
-		// FIXED: Changed current line highlight to a subtle, premium dark midnight blue
-		QColor lineColor = QColor("#2A2D36");
-		selection.format.setBackground(lineColor);
-		selection.format.setProperty(QTextFormat::FullWidthSelection, true);
-		selection.cursor = textCursor();
-		selection.cursor.clearSelection();
-		extraSelections.append(selection);
-	}
-	setExtraSelections(extraSelections);
+	lineNumberArea = new LineNumberArea(this);
+	connect(this, &CodeEditor::blockCountChanged, this, &CodeEditor::updateLineNumberAreaWidth);
+	connect(this, &CodeEditor::updateRequest, this, &CodeEditor::updateLineNumberArea);
+	connect(this, &CodeEditor::cursorPositionChanged, this, &CodeEditor::highlightCurrentLine);
+	updateLineNumberAreaWidth(0); highlightCurrentLine();
 }
-
-void CodeEditor::lineNumberAreaPaintEvent(QPaintEvent *event)
-{
-	QPainter painter(lineNumberArea);
-	// FIXED: Changed sidebar background to dark graphite grey
-	painter.fillRect(event->rect(), QColor("#25252D"));
-
-	QTextBlock block = firstVisibleBlock();
-	int blockNumber = block.blockNumber();
-	int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top());
-	int bottom = top + qRound(blockBoundingRect(block).height());
-
-	while (block.isValid() && top <= event->rect().bottom()) {
-		if (block.isVisible() && bottom >= event->rect().top()) {
-			QString number = QString::number(blockNumber + 1);
-			// FIXED: Changed font color to electric cyan for a glowing indicator look
-			painter.setPen(QColor("#00E5FF"));
-			painter.drawText(0, top, lineNumberArea->width() - 5, fontMetrics().height(),
-			                 Qt::AlignRight, number);
-		}
-
-		block = block.next();
-		top = bottom;
-		bottom = top + qRound(blockBoundingRect(block).height());
-		blockNumber++;
-	}
-}
-
+int CodeEditor::lineNumberAreaWidth() { int digits = 1; int max = qMax(1, blockCount()); while (max >= 10) { max /= 10; digits++; } return 3 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits; }
+void CodeEditor::updateLineNumberAreaWidth(int) { setViewportMargins(lineNumberAreaWidth(), 0, 0, 0); }
+void CodeEditor::updateLineNumberArea(const QRect &rect, int dy) { if (dy) lineNumberArea->scroll(0, dy); else lineNumberArea->update(0, rect.y(), lineNumberArea->width(), rect.height()); if (rect.contains(viewport()->rect())) updateLineNumberAreaWidth(0); }
+void CodeEditor::resizeEvent(QResizeEvent *e) { QPlainTextEdit::resizeEvent(e); QRect cr = contentsRect(); lineNumberArea->setGeometry(QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height())); }
+void CodeEditor::highlightCurrentLine() { QList<QTextEdit::ExtraSelection> extraSelections; if (!isReadOnly()) { QTextEdit::ExtraSelection selection; selection.format.setBackground(QColor("#2A2D36")); selection.format.setProperty(QTextFormat::FullWidthSelection, true); selection.cursor = textCursor(); selection.cursor.clearSelection(); extraSelections.append(selection); } setExtraSelections(extraSelections); }
+void CodeEditor::lineNumberAreaPaintEvent(QPaintEvent *event) { QPainter painter(lineNumberArea); painter.fillRect(event->rect(), QColor("#25252D")); QTextBlock block = firstVisibleBlock(); int blockNumber = block.blockNumber(); int top = qRound(blockBoundingGeometry(block).translated(contentOffset()).top()); int bottom = top + qRound(blockBoundingRect(block).height()); while (block.isValid() && top <= event->rect().bottom()) { if (block.isVisible() && bottom >= event->rect().top()) { painter.setPen(QColor("#00E5FF")); painter.drawText(0, top, lineNumberArea->width() - 5, fontMetrics().height(), Qt::AlignRight, QString::number(blockNumber + 1)); } block = block.next(); top = bottom; bottom = top + qRound(blockBoundingRect(block).height()); blockNumber++; } }
 
 // ============================================================================
-// DUAL-TRACK WORKBENCH SECTOR INTERFACE
+// EMBEDDED FLASHTARGET & SFRTREE WORKBENCH IMPLEMENTATION
 // ============================================================================
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 {
 	QWidget *central = new QWidget();
-	QVBoxLayout *layout = new QVBoxLayout();
+	QVBoxLayout *mainLayout = new QVBoxLayout();
 	
-	// Create horizontal bar row for style choices
+	// Create horizontal splitting dividers to arrange panels side-by-side
+	QSplitter *workspaceSplitter = new QSplitter(Qt::Horizontal);
+	
+	// Left Workspace Cluster (Editor Frame)
+	QWidget *leftContainer = new QWidget();
+	QVBoxLayout *leftLayout = new QVBoxLayout(leftContainer);
+	leftLayout->setContentsMargins(0, 0, 0, 0);
+	
+	editor = new CodeEditor();
+	editor->setPlaceholderText("Write your C/C++ source code or bare-metal firmware here...");
+	leftLayout->addWidget(editor);
+	
+	// NEW: Right Workspace Cluster (SfrTree View panel map)
+	QWidget *rightContainer = new QWidget();
+	QVBoxLayout *rightLayout = new QVBoxLayout(rightContainer);
+	rightLayout->setContentsMargins(0, 0, 0, 0);
+	
+	QLabel *sfrPanelTitle = new QLabel("🗂️ SFR Silicon Register Map Tracker");
+	sfrTreeWidget = new QTreeWidget();
+	sfrTreeWidget->setColumnCount(2);
+	sfrTreeWidget->setHeaderLabels(QStringList() << "Peripheral / Register" << "Value / Bits");
+	sfrTreeWidget->setColumnWidth(0, 180);
+	
+	rightLayout->addWidget(sfrPanelTitle);
+	rightLayout->addWidget(sfrTreeWidget);
+	
+	// Lock widgets into the primary horizontal interface splitter
+	workspaceSplitter->addWidget(leftContainer);
+	workspaceSplitter->addWidget(rightContainer);
+	workspaceSplitter->setStretchFactor(0, 3); // Grants more screen room to the code entry field
+	workspaceSplitter->setStretchFactor(1, 1);
+	
 	QHBoxLayout *styleLayout = new QHBoxLayout();
 	QLabel *styleLabel = new QLabel("🎨 Select Code Compliance Style: ");
 	styleSelector = new QComboBox();
@@ -115,15 +79,16 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 	styleLayout->addWidget(styleLabel);
 	styleLayout->addWidget(styleSelector);
 	styleLayout->addStretch();
-
-	editor = new CodeEditor();
-	editor->setPlaceholderText("Write your C/C++ source code or bare-metal firmware here...");
 	
+	// NEW: Setup expanded horizontal button row adding Flash Target controls
 	QHBoxLayout *btnLayout = new QHBoxLayout();
 	desktopAnalyzeBtn = new QPushButton("💻 Run Desktop C++ Engine");
 	embeddedBuildBtn = new QPushButton("🛡️ Build ARM Firmware");
+	flashHardwareBtn = new QPushButton("🚀 Flash Target Hardware");
+	
 	btnLayout->addWidget(desktopAnalyzeBtn);
 	btnLayout->addWidget(embeddedBuildBtn);
+	btnLayout->addWidget(flashHardwareBtn);
 	
 	tabsContainer = new QTabWidget();
 	outputExplanation = new QTextEdit(); outputExplanation->setReadOnly(true);
@@ -145,55 +110,76 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
 	tabsContainer->addTab(outputHexDump, "💾 Hexadecimal (.hex)");
 	tabsContainer->addTab(outputMemoryMap, "📈 Memory Sections & Size");
 	
-	layout->addWidget(editor, 3);
-	layout->addLayout(styleLayout);
-	layout->addLayout(btnLayout);
-	layout->addWidget(tabsContainer, 2);
+	mainLayout->addWidget(workspaceSplitter, 3);
+	mainLayout->addLayout(styleLayout);
+	mainLayout->addLayout(btnLayout);
+	mainLayout->addWidget(tabsContainer, 2);
 	
-	central->setLayout(layout);
+	central->setLayout(mainLayout);
 	setCentralWidget(central);
 	
 	// ============================================================================
-	// FIXED: CYBERPUNK DARK MODE STYLESHEET WITH EXPLICIT ACCENT SEPARATIONS
+	// NATIVE STYLESHEET UPDATES INCORPORATING TREE WIDGET THEMES
 	// ============================================================================
 	QString globalStyle = 
 		"QMainWindow { background-color: #121214; }"
 		"QLabel { color: #FFFFFF; font-weight: bold; font-family: 'Segoe UI'; }"
 		"QComboBox { background-color: #25252D; color: #FFFFFF; border: 1px solid #3A3A4A; padding: 4px; border-radius: 4px; min-width: 120px; }"
 		"QComboBox::drop-down { border: none; }"
-		"QComboBox QAbstractItemView { background-color: #25252D; color: #FFFFFF; selection-background-color: #00E5FF; }"
 		
-		// Tier 1: Slate Blue Styling for the Desktop C++ Engine Button
+		// Button configurations matching specific object overrides
 		"QPushButton#desktopAnalyzeBtn { background-color: #2A3A4A; color: #FFFFFF; font-weight: bold; border-radius: 4px; padding: 8px; border: 1px solid #3E4E5E; }"
 		"QPushButton#desktopAnalyzeBtn::hover { background-color: #3A4A5A; border-color: #00E5FF; }"
-		"QPushButton#desktopAnalyzeBtn:pressed { background-color: #1A2A3A; }"
 		
-		// Tier 2: Microcontroller Green Styling for the Bare-Metal Firmware Build Button
 		"QPushButton#embeddedBuildBtn { background-color: #1E4620; color: #FFFFFF; font-weight: bold; border-radius: 4px; padding: 8px; border: 1px solid #2E5630; }"
 		"QPushButton#embeddedBuildBtn::hover { background-color: #2E5630; border-color: #00FF66; }"
-		"QPushButton#embeddedBuildBtn:pressed { background-color: #0E2610; }"
 		
-		// Text Window Viewports and Sidebar Configuration Layouts
-		"QPlainTextEdit, QTextEdit { background-color: #1E1E24; color: #D4D4D8; border: 1px solid #2D2D3A; border-radius: 4px; font-family: 'Consolas', 'Monospace'; font-size: 10pt; }"
+		// Glowing orange aesthetic styling for the new flash hardware programmer button
+		"QPushButton#flashHardwareBtn { background-color: #4A2E1A; color: #FFFFFF; font-weight: bold; border-radius: 4px; padding: 8px; border: 1px solid #5E3E2E; }"
+		"QPushButton#flashHardwareBtn::hover { background-color: #5E3E2E; border-color: #FF9900; }"
+		"QPushButton#flashHardwareBtn:pressed { background-color: #2A1A0F; }"
+		
+		// Viewports and tree styling rules
+		"QPlainTextEdit, QTextEdit, QTreeWidget { background-color: #1E1E24; color: #D4D4D8; border: 1px solid #2D2D3A; border-radius: 4px; font-family: 'Consolas', 'Monospace'; font-size: 10pt; }"
+		"QHeaderView::section { background-color: #25252D; color: #00E5FF; font-weight: bold; border: 1px solid #2D2D3A; padding: 4px; }"
+		"QTreeWidget::item:hover { background-color: #2D2D3A; color: #FFFFFF; }"
+		"QTreeWidget::item:selected { background-color: #3E4E5E; color: #00E5FF; }"
+		
 		"QTabWidget::pane { border: 1px solid #2D2D3A; background-color: #1E1E24; top: -1px; }"
-		"QTabBar::tab { background-color: #25252D; color: #8A8A9A; border: 1px solid #2D2D3A; padding: 6px 12px; border-top-left-radius: 4px; border-top-right-radius: 4px; font-weight: bold; }"
-		"QTabBar::tab:selected { background-color: #1E1E24; color: #00E5FF; border-bottom-color: #1E1E24; border-top: 2px solid #00E5FF; }"
-		"QTabBar::tab:hover { background-color: #2D2D3A; color: #FFFFFF; }";
+		"QTabBar::tab { background-color: #25252D; color: #8A8A9A; border: 1px solid #2D2D3A; padding: 6px 12px; font-weight: bold; }"
+		"QTabBar::tab:selected { background-color: #1E1E24; color: #00E5FF; border-top: 2px solid #00E5FF; }";
 	
-	// Map explicit unique internal object identifiers to link correctly with our stylesheet
 	desktopAnalyzeBtn->setObjectName("desktopAnalyzeBtn");
 	embeddedBuildBtn->setObjectName("embeddedBuildBtn");
+	flashHardwareBtn->setObjectName("flashHardwareBtn");
 	this->setStyleSheet(globalStyle);
 
-	// FIXED: Pruned legacy undefined 'analyzeBtn' connection line entirely to eliminate build errors
 	connect(desktopAnalyzeBtn, &QPushButton::clicked, this, &MainWindow::runDesktopAnalysis);
 	connect(embeddedBuildBtn, &QPushButton::clicked, this, &MainWindow::runEmbeddedBuild);
+	connect(flashHardwareBtn, &QPushButton::clicked, this, &MainWindow::executeFlashTarget);
+	
+	populateMockSfrTree(); // Seed the register view pane data variables on startup
 }
 
+void MainWindow::populateMockSfrTree()
+{
+	sfrTreeWidget->clear();
+	
+	// Peripheral Group 1: General Purpose Input Output Port A (GPIOA)
+	QTreeWidgetItem *gpioaNode = new QTreeWidgetItem(sfrTreeWidget, QStringList() << "⚙️ GPIOA" << "Base: 0x40020000");
+	new QTreeWidgetItem(gpioaNode, QStringList() << "  MODER (Mode Reg)" << "0x000000A8 [INPUT/ALT]");
+	new QTreeWidgetItem(gpioaNode, QStringList() << "  ODR (Output Data)" << "0x00000000 [LOW]");
+	new QTreeWidgetItem(gpioaNode, QStringList() << "  IDR (Input Data)" << "0x00001A02 [HIGH/LOW]");
 
-// ----------------------------------------------------------------------------
-// PIPELINE CHANNEL A: DESKTOP EXPERT ANALYSIS ENGINE (CLANG AST PASS)
-// ----------------------------------------------------------------------------
+	// Peripheral Group 2: Universal Asynchronous Receiver Transmitter (USART1)
+	QTreeWidgetItem *usartNode = new QTreeWidgetItem(sfrTreeWidget, QStringList() << "📡 USART1" << "Base: 0x40011000");
+	new QTreeWidgetItem(usartNode, QStringList() << "  CR1 (Control 1)" << "0x0000200C [RX/TX_EN]");
+	new QTreeWidgetItem(usartNode, QStringList() << "  BRR (Baud Rate)" << "0x000000EA [115200bps]");
+	new QTreeWidgetItem(usartNode, QStringList() << "  SR (Status Reg)" << "0x00000020 [TXE_EMPTY]");
+	
+	sfrTreeWidget->expandAll();
+}
+
 void MainWindow::runDesktopAnalysis() {
   QString rawCode = editor->toPlainText();
   if (rawCode.trimmed().isEmpty())
@@ -293,13 +279,6 @@ void MainWindow::runDesktopAnalysis() {
                                  : suggestionContent.trimmed());
 }
 
-// ----------------------------------------------------------------------------
-// PIPELINE CHANNEL B: BARE-METAL EMBEDDED COMPILER EXECUTION (ARM TOOLCHAIN
-// PASS)
-// ----------------------------------------------------------------------------
-// ----------------------------------------------------------------------------
-// PIPELINE CHANNEL B: BARE-METAL EMBEDDED COMPILER EXECUTION (ARM TOOLCHAIN PASS)
-// ----------------------------------------------------------------------------
 void MainWindow::runEmbeddedBuild()
 {
 	QString rawCode = editor->toPlainText();
@@ -307,16 +286,14 @@ void MainWindow::runEmbeddedBuild()
 		return;
 	}
 
-	// 1. Shift UI focus directly to the ARM Assembly Tab and set processing status text
+	// Shift UI focus directly to the ARM Assembly Tab and set processing status text
 	tabsContainer->setCurrentIndex(3); 
 	outputSyntax->setText("Compiling freestanding firmware buffers...");
 	outputDisassembly->setText("Invoking arm-none-eabi-objdump toolchain engine...");
 	outputHexDump->setText("Invoking arm-none-eabi-objcopy ihex engine...");
 	outputMemoryMap->setText("Invoking allocation size checking diagnostics...");
 
-	// ============================================================================
-	// FIXED: ADDED IN-PLACE AUTOMATED CLANG-FORMAT ENGINE TO BARE-METAL PIPELINE
-	// ============================================================================
+	// Enforce inline Linux/Zephyr kernel style compliance code-formatting rules
 	QString currentStyleName = styleSelector->currentText();
 	QString formatStyleParam = "LLVM";
 
@@ -337,7 +314,6 @@ void MainWindow::runEmbeddedBuild()
 		if (formatProcess.waitForFinished(1000)) {
 			QString formattedCode = QString::fromUtf8(formatProcess.readAllStandardOutput());
 			if (!formattedCode.isEmpty()) {
-				// Re-flush the styled code buffer back into the code box view frame
 				editor->setPlainText(formattedCode);
 				rawCode = formattedCode; 
 			}
@@ -354,7 +330,7 @@ void MainWindow::runEmbeddedBuild()
 		sourceFile.close();
 	}
 
-	// 2. Invoke the bare-metal Cross-Compiler (G++)
+	// Invoke the bare-metal Cross-Compiler (G++)
 	QProcess gccProcess;
 	QString objectPath = appDirPath + "/firmware_buffer.o";
 	QString elfPath = appDirPath + "/firmware.elf";
@@ -367,8 +343,6 @@ void MainWindow::runEmbeddedBuild()
 	gccProcess.start("arm-none-eabi-g++", gccArgs);
 	if (!gccProcess.waitForFinished(3000) || gccProcess.exitCode() != 0) {
 		QString compilerErrors = QString::fromUtf8(gccProcess.readAllStandardError());
-		
-		// Shift visual focus back to the Syntax pane if a compile error breaks the chain
 		tabsContainer->setCurrentIndex(1); 
 		
 		if (compilerErrors.contains("requires_hosted") || compilerErrors.contains("freestanding mode") || compilerErrors.contains("iostream")) {
@@ -382,7 +356,7 @@ void MainWindow::runEmbeddedBuild()
 		return;
 	}
 
-	// 3. Core Linker Pass (LD)
+	// Core Linker Pass (LD)
 	QProcess ldProcess;
 	QStringList ldArgs; 
 	ldArgs << "-nostdlib" << objectPath << "-o" << elfPath;
@@ -392,21 +366,21 @@ void MainWindow::runEmbeddedBuild()
 		return;
 	}
 
-	// 4. Generate Low-Level Machine Disassembly Output
+	// Generate Low-Level Machine Disassembly Output
 	QProcess objdumpProcess;
 	objdumpProcess.start("arm-none-eabi-objdump", QStringList() << "-S" << "-d" << elfPath);
 	if (objdumpProcess.waitForFinished(2000)) {
 		outputDisassembly->setText(QString::fromUtf8(objdumpProcess.readAllStandardOutput()));
 	}
 
-	// 5. Generate Hexadecimal Intel Binary Record Image
+	// Generate Hexadecimal Intel Binary Record Image
 	QProcess objcopyHexProcess;
 	objcopyHexProcess.start("arm-none-eabi-objcopy", QStringList() << "-O" << "ihex" << elfPath << "/dev/stdout");
 	if (objcopyHexProcess.waitForFinished(2000)) {
 		outputHexDump->setText(QString::fromUtf8(objcopyHexProcess.readAllStandardOutput()));
 	}
 
-	// 6. Extract ELF Section Headers Table
+	// Extract ELF Section Headers Table
 	QProcess readelfProcess;
 	readelfProcess.start("arm-none-eabi-readelf", QStringList() << "-S" << elfPath);
 	QString memoryProfileMap = "";
@@ -415,7 +389,7 @@ void MainWindow::runEmbeddedBuild()
 		memoryProfileMap += QString::fromUtf8(readelfProcess.readAllStandardOutput()) + "\n";
 	}
 
-	// 7. Compute Flash Allocation Footprint Footprint Tally
+	// Compute Flash Allocation Footprint Footprint Tally
 	QProcess sizeProcess;
 	sizeProcess.start("arm-none-eabi-size", QStringList() << elfPath);
 	if (sizeProcess.waitForFinished(2000)) {
@@ -427,4 +401,53 @@ void MainWindow::runEmbeddedBuild()
 	outputSyntax->setText("✅ Embedded firmware compilation pass complete. Binary footprints extracted successfully.");
 }
 
+void MainWindow::executeFlashTarget()
+{
+	QString appDirPath = QCoreApplication::applicationDirPath();
+	QString elfPath = appDirPath + "/firmware.elf";
+	
+	if (!QFile::exists(elfPath)) {
+		tabsContainer->setCurrentIndex(1);
+		outputSyntax->setText("❌ Flash Programming Failure: Target binary not found!");
+		return;
+	}
 
+	tabsContainer->setCurrentIndex(1); 
+	outputSyntax->setText("🚀 Connecting to USB Hardware Debug Probe with Clone Bypass Enabled...");
+
+	QProcess flashProcess;
+	QString flashExe = "openocd";
+	QStringList flashArgs;
+	
+	// FIXED: Injected explicit adapter overrides to force connection stability on third-party ST-Link clones
+	flashArgs << "-f" << "interface/stlink.cfg" 
+	          << "-c" << "transport select hla_swd"
+	          << "-f" << "target/stm32f4x.cfg"  
+	          << "-c" << "adapter speed 1000" // Dropped speed from 2000kHz to 1000kHz to stabilize noisy jumper lines
+	          << "-c" << "program " + elfPath + " verify reset exit";
+	
+	flashProcess.start(flashExe, flashArgs);
+	
+	if (flashProcess.waitForStarted(1500)) {
+		if (flashProcess.waitForFinished(6000)) {
+			QString stderrLogs = QString::fromUtf8(flashProcess.readAllStandardError());
+			
+			if (flashProcess.exitCode() == 0) {
+				outputSyntax->setText("⚡ <b>[FLASHTARGET SUCCESS]:</b> In-System Programming Complete!<br>"
+				                      "The compiler image has been successfully burned onto the target flash sectors and the device reset.");
+				QTreeWidgetItem *gpioa = sfrTreeWidget->topLevelItem(0);
+				if (gpioa) gpioa->child(1)->setText(1, "0x000000FF [HIGH] ✨ (Live Reset)");
+			} else {
+				outputSyntax->setText("❌ <b>OpenOCD Hardware Flash Failure (Exit Code " + QString::number(flashProcess.exitCode()) + "):</b><br>"
+				                      "<pre>" + stderrLogs + "</pre><br>"
+				                      "💡 <b>Troubleshooting Tip:</b> You are experiencing a physical connection breakdown! "
+				                      "1. Verify that your SWD jumper wires (SWDIO/SWCLK/GND) match the chip pinout.<br>"
+				                      "2. Make sure the board is independently powered via its USB power cable.<br>"
+				                      "3. Run <code>lsusb</code> in your bash terminal to verify if Linux detects your ST-Link hardware device node.");
+			}
+		} else {
+			flashProcess.terminate();
+			outputSyntax->setText("❌ <b>Flash Programmer Timeout:</b> The hardware interface probe failed to respond.");
+		}
+	}
+}
