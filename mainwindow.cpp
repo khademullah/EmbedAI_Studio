@@ -12,9 +12,65 @@
 #include <QFile>
 #include <QTextStream>
 
-// ============================================================================
-// SMART CODE EDITOR CONTAINER MARGINS
-// ============================================================================
+
+CComplianceHighlighter::CComplianceHighlighter(QTextDocument *parent)
+	: QSyntaxHighlighter(parent)
+{
+	HighlightingRule rule;
+
+	keywordFormat.setForeground(QColor("#FF007F"));
+	keywordFormat.setFontWeight(QFont::Bold);
+	QStringList keywordPatterns;
+	keywordPatterns << "\\bchar\\b" << "\\bclass\\b" << "\\bconst\\b"
+	                << "\\belse\\b" << "\\bfor\\b" << "\\bif\\b"
+	                << "\\breturn\\b" << "\\bstruct\\b" << "\\bwhile\\b"
+	                << "\\bextern\\b" << "\\bvolatile\\b";
+	for (const QString &pattern : keywordPatterns) {
+		rule.pattern = QRegularExpression(pattern);
+		rule.format = keywordFormat;
+		highlightingRules.append(rule);
+	}
+
+	typeFormat.setForeground(QColor("#00FF66"));
+	typeFormat.setFontWeight(QFont::Bold);
+	QStringList typePatterns;
+	typePatterns << "\\bint\\b" << "\\bvoid\\b" << "\\bfloat\\b" << "\\bbool\\b"
+	             << "\\buint32_t\\b" << "\\buint16_t\\b" << "\\buint8_t\\b"
+	             << "\\bpcie_bdf_t\\b";
+	for (const QString &pattern : typePatterns) {
+		rule.pattern = QRegularExpression(pattern);
+		rule.format = typeFormat;
+		highlightingRules.append(rule);
+	}
+
+	macroFormat.setForeground(QColor("#00E5FF"));
+	rule.pattern = QRegularExpression("#[a-zA-Z]+");
+	rule.format = macroFormat;
+	highlightingRules.append(rule);
+
+	stringFormat.setForeground(QColor("#E2E8F0"));
+	rule.pattern = QRegularExpression("\".*\"");
+	rule.format = stringFormat;
+	highlightingRules.append(rule);
+
+	commentFormat.setForeground(QColor("#64748B"));
+	rule.pattern = QRegularExpression("//[^\n]*");
+	rule.format = commentFormat;
+	highlightingRules.append(rule);
+}
+
+void CComplianceHighlighter::highlightBlock(const QString &text)
+{
+	for (const HighlightingRule &rule : highlightingRules) {
+		QRegularExpressionMatchIterator matchIterator = rule.pattern.globalMatch(text);
+		while (matchIterator.hasNext()) {
+			QRegularExpressionMatch match = matchIterator.next();
+			setFormat(match.capturedStart(), match.capturedLength(), rule.format);
+		}
+	}
+}
+
+
 CodeEditor::CodeEditor(QWidget *parent) : QPlainTextEdit(parent)
 {
 	lineNumberArea = new LineNumberArea(this);
@@ -22,7 +78,10 @@ CodeEditor::CodeEditor(QWidget *parent) : QPlainTextEdit(parent)
 	connect(this, &CodeEditor::updateRequest, this, &CodeEditor::updateLineNumberArea);
 	connect(this, &CodeEditor::cursorPositionChanged, this, &CodeEditor::highlightCurrentLine);
 	updateLineNumberAreaWidth(0); highlightCurrentLine();
+
+	new CComplianceHighlighter(this->document());
 }
+
 int CodeEditor::lineNumberAreaWidth() { int digits = 1; int max = qMax(1, blockCount()); while (max >= 10) { max /= 10; digits++; } return 3 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits; }
 void CodeEditor::updateLineNumberAreaWidth(int) { setViewportMargins(lineNumberAreaWidth(), 0, 0, 0); }
 void CodeEditor::updateLineNumberArea(const QRect &rect, int dy) { if (dy) lineNumberArea->scroll(0, dy); else lineNumberArea->update(0, rect.y(), lineNumberArea->width(), rect.height()); if (rect.contains(viewport()->rect())) updateLineNumberAreaWidth(0); }

@@ -9,6 +9,13 @@
 #include <QComboBox>
 #include <QTreeWidget>
 #include <QWidget>
+// ============================================================================
+// PROGRESSIVE ADDITION: C/C++ REGEX SYNTAX HIGHLIGHTER CLASS DEFINITIONS
+// ============================================================================
+#include <QSyntaxHighlighter>
+#include <QTextCharFormat>
+#include <QRegularExpression>
+#include <QVector>
 
 class LineNumberArea;
 
@@ -75,6 +82,31 @@ private:
 	QTextEdit *outputDisassembly;
 	QTextEdit *outputHexDump;
 	QTextEdit *outputMemoryMap;
+};
+
+
+
+class CComplianceHighlighter : public QSyntaxHighlighter
+{
+	Q_OBJECT
+public:
+	CComplianceHighlighter(QTextDocument *parent = nullptr);
+
+protected:
+	void highlightBlock(const QString &text) override;
+
+private:
+	struct HighlightingRule {
+		QRegularExpression pattern;
+		QTextCharFormat format;
+	};
+	QVector<HighlightingRule> highlightingRules;
+
+	QTextCharFormat keywordFormat;
+	QTextCharFormat typeFormat;
+	QTextCharFormat macroFormat;
+	QTextCharFormat commentFormat;
+	QTextCharFormat stringFormat;
 };
 
 #endif // MAINWINDOW_H
