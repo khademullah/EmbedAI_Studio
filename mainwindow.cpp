@@ -415,13 +415,14 @@ void MainWindow::runEmbeddedBuild()
 		return;
 	}
 
-	// Core Linker Pass (LD)
+    	// Core Linker Pass (LD)
 	QProcess ldProcess;
 	QStringList ldArgs; 
 	ldArgs << "-nostdlib" << objectPath << "-o" << elfPath;
 	ldProcess.start("arm-none-eabi-ld", ldArgs); 
-	if (!ldProcess.waitForFinished(2000)) {
-		outputSyntax->setText("❌ Linker operation timed out.");
+	if (!ldProcess.waitForFinished(2000) || ldProcess.exitCode() != 0) {
+		tabsContainer->setCurrentIndex(1);
+		outputSyntax->setText("❌ Linker Error:\n" + QString::fromUtf8(ldProcess.readAllStandardError()));
 		return;
 	}
 
@@ -432,12 +433,33 @@ void MainWindow::runEmbeddedBuild()
 		outputDisassembly->setText(QString::fromUtf8(objdumpProcess.readAllStandardOutput()));
 	}
 
-	// Generate Hexadecimal Intel Binary Record Image
+		// Generate Hexadecimal Intel Binary Record Image in /tmp (avoids /mnt/c NTFS file locks)
+	QString hexPath = "/tmp/embedai_firmware.hex";
+	QFile::remove(hexPath);
+
 	QProcess objcopyHexProcess;
-	objcopyHexProcess.start("arm-none-eabi-objcopy", QStringList() << "-O" << "ihex" << elfPath << "/dev/stdout");
-	if (objcopyHexProcess.waitForFinished(2000)) {
-		outputHexDump->setText(QString::fromUtf8(objcopyHexProcess.readAllStandardOutput()));
+	objcopyHexProcess.start("arm-none-eabi-objcopy", QStringList() << "-O" << "ihex" << elfPath << hexPath);
+	if (!objcopyHexProcess.waitForFinished(3000)) {
+		outputHexDump->setText("❌ objcopy timed out: " + objcopyHexProcess.errorString());
+	} else if (objcopyHexProcess.exitCode() != 0) {
+		outputHexDump->setText("❌ objcopy failed (code " + QString::number(objcopyHexProcess.exitCode()) + "):\n" +
+		                      QString::fromUtf8(objcopyHexProcess.readAllStandardError()));
+	} else {
+		QFile hexFile(hexPath);
+		if (hexFile.open(QIODevice::ReadOnly)) {
+			QByteArray rawHex = hexFile.readAll();
+			hexFile.close();
+			if (rawHex.isEmpty()) {
+				outputHexDump->setText("⚠️ firmware.hex was created (0 bytes). Check that your code defines a non-static function.");
+			} else {
+				outputHexDump->setText(QString::fromLatin1(rawHex));
+			}
+		} else {
+			outputHexDump->setText("❌ Failed to open " + hexPath + ": " + hexFile.errorString());
+		}
 	}
+
+
 
 	// Extract ELF Section Headers Table
 	QProcess readelfProcess;
